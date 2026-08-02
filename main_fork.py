@@ -1,19 +1,13 @@
-from asyncio import wait
 from collections import defaultdict
 
 import pyautogui
 import os
 import keyboard
 import threading
-import cv2
-import numpy as np
-import pytesseract
-from PIL import Image
 import pydirectinput
 import time
 
 pyautogui.useImageNotFoundException(False)
-# pytesseract.pytesseract.tesseract_cmd = r"C:\Users\TheBl\AppData\Local\Programs\Tesseract-OCR\tesseract.exe"
 
 # Global variables
 highPosX = 0
@@ -64,36 +58,6 @@ def monitorKillProgram():
     keyboard.wait('f5')
     print("[Thread] Listener found kill-switch, exploding peanits now.")
     os._exit(0)
-
-def testOCR():
-    img = cv2.imread('testchem.png')
-
-    # 2. Upscale immediately (3x) to make the thin outlines thicker
-    img = cv2.resize(img, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-
-    # 3. Convert to HSV (Better for color filtering than RGB)
-    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-
-    # 4. Filter for BLACK/DARK colors (the text outline)
-    # We define "dark" as anything with a very low Value (brightness)
-    lower_black = np.array([0, 0, 0])
-    upper_black = np.array([180, 255, 90])  # Adjust '60' if it's still too blobby
-    mask = cv2.inRange(hsv, lower_black, upper_black)
-
-    # 5. Invert it (Tesseract likes black text on white background)
-    final_text = cv2.bitwise_not(mask)
-
-    # 6. OCR with specific settings
-    # --psm 6: Assume a block of text
-    # -c preserve_interword_spaces=1: Helps keep the chemical names separate
-    custom_config = r'--psm 6 -c preserve_interword_spaces=1'
-    text = pytesseract.image_to_string(final_text, config=custom_config)
-
-    print(f"Detected: {text.strip()}")
-
-    # Show the mask so you can see the difference
-    cv2.imshow('Cleaned Text', final_text)
-    cv2.waitKey(0)
 
 def clickButton(event):
     pydirectinput.moveTo(event.x, event.y)
