@@ -1,22 +1,15 @@
-from asyncio import wait
 from collections import defaultdict
-from mss import mss
 
 import pyautogui
 import os
 import keyboard
 import threading
-import cv2
-import numpy as np
-import pytesseract
-from PIL import Image
 import pydirectinput
 import time
 
 from FastScreenScanner import FastScreenScanner
 
 pyautogui.useImageNotFoundException(False)
-# pytesseract.pytesseract.tesseract_cmd = r"C:\Users\TheBl\AppData\Local\Programs\Tesseract-OCR\tesseract.exe"
 
 # Global variables
 highPosX = 0
