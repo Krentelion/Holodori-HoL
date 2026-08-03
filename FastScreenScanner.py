@@ -9,8 +9,13 @@ import pyautogui
 RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
 SUITS = ["H", "D", "C", "S"]
 
-# Baseline default region for cards (left, top, width, height)
-DEFAULT_REGION = (40, 430, 2400, 200)
+# Baseline resolution where screenshots were captured
+BASE_WIDTH = 2560
+BASE_HEIGHT = 1440
+
+# Baseline default region for cards on a 2K monitor (left, top, width, height)
+BASE_CARD_REGION = (40, 430, 2400, 200)
+
 
 class FastScreenScanner:
     def __init__(self, card_region=None):
@@ -21,17 +26,42 @@ class FastScreenScanner:
         self.card_templates = {}
         self.ui_templates = {}
 
-        # Store card region (default to standard 2K layout if not provided)
-        self.card_region = card_region if card_region is not None else (40, 430, 2400, 200)
-
         # Store full screen resolution for UI searches
         screen_w, screen_h = pyautogui.size()
         self.full_screen_region = (0, 0, screen_w, screen_h)
 
+        # Calculate resolution scaling ratios (Current Screen vs 2K Reference)
+        self.scale_x = screen_w / BASE_WIDTH
+        self.scale_y = screen_h / BASE_HEIGHT
+
+        # Automatically scale card region if default reference is used
+        if card_region is not None:
+            self.card_region = card_region
+        else:
+            self.card_region = (
+                int(BASE_CARD_REGION[0] * self.scale_x),
+                int(BASE_CARD_REGION[1] * self.scale_y),
+                int(BASE_CARD_REGION[2] * self.scale_x),
+                int(BASE_CARD_REGION[3] * self.scale_y)
+            )
+
         self._preload_all_templates()
 
+    def _resize_template(self, img):
+        """Helper to scale a template based on resolution difference."""
+        if self.scale_x == 1.0 and self.scale_y == 1.0:
+            return img
+
+        h, w = img.shape[:2]
+        new_w = max(1, int(w * self.scale_x))
+        new_h = max(1, int(h * self.scale_y))
+
+        # INTER_AREA is ideal for shrinking; INTER_LINEAR works best for expanding
+        interpolation = cv2.INTER_AREA if (self.scale_x < 1.0) else cv2.INTER_LINEAR
+        return cv2.resize(img, (new_w, new_h), interpolation=interpolation)
+
     def _preload_all_templates(self):
-        """Pre-loads card and UI button templates into RAM."""
+        """Pre-loads card and UI button templates into RAM, scaling them automatically."""
         images_dir = os.path.join(os.getcwd(), "images")
         cards_dir = os.path.join(images_dir, "cards")
 
@@ -43,7 +73,7 @@ class FastScreenScanner:
                     file_path = os.path.join(images_dir, file)
                     img = cv2.imread(file_path, cv2.IMREAD_GRAYSCALE)
                     if img is not None:
-                        self.ui_templates[name_without_ext] = img
+                        self.ui_templates[name_without_ext] = self._resize_template(img)
 
         # 2. Load Card templates from /images/cards
         if os.path.exists(cards_dir):
@@ -53,9 +83,10 @@ class FastScreenScanner:
                     if os.path.exists(path):
                         img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
                         if img is not None:
-                            self.card_templates[(rank, suit)] = img
+                            self.card_templates[(rank, suit)] = self._resize_template(img)
 
-        print(f"[Init] Loaded {len(self.ui_templates)} UI images & {len(self.card_templates)} cards.")
+        print(
+            f"[Init] Loaded & scaled {len(self.ui_templates)} UI images & {len(self.card_templates)} cards for {pyautogui.size()[0]}x{pyautogui.size()[1]}.")
 
     def get_region_frame(self, region):
         """Grabs a single frame from any specified screen region."""
@@ -68,7 +99,6 @@ class FastScreenScanner:
         """
         Scans ONLY within the card region (defaults to self.card_region).
         """
-        # Defaults strictly to card_region!
         target_region = region if region is not None else self.card_region
         screen_gray = self.get_region_frame(target_region)
         region_left, region_top = target_region[0], target_region[1]
@@ -77,6 +107,11 @@ class FastScreenScanner:
 
         for (rank, suit), template in self.card_templates.items():
             t_height, t_width = template.shape[:2]
+
+            # Guard against edge cases where template is still larger than cropped area
+            if t_height > screen_gray.shape[0] or t_width > screen_gray.shape[1]:
+                continue
+
             res = cv2.matchTemplate(screen_gray, template, cv2.TM_CCOEFF_NORMED)
             loc = np.where(res >= confidence)
 
@@ -108,12 +143,15 @@ class FastScreenScanner:
         if element_name not in self.ui_templates:
             return None
 
-        # Defaults strictly to FULL SCREEN!
         target_region = region if region is not None else self.full_screen_region
         template = self.ui_templates[element_name]
         screen_gray = self.get_region_frame(target_region)
 
         t_height, t_width = template.shape[:2]
+
+        if t_height > screen_gray.shape[0] or t_width > screen_gray.shape[1]:
+            return None
+
         res = cv2.matchTemplate(screen_gray, template, cv2.TM_CCOEFF_NORMED)
         min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(res)
 

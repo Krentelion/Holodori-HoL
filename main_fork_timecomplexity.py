@@ -326,10 +326,6 @@ def play_high_low_turn(scanner):
     # Step 2: Get the top card on the stack
     top_card = get_topmost_card(all_cards)
 
-    if not top_card:
-        print("Error: Could not detect the top card on screen.")
-        return
-
     rank = top_card["rank"]
     pos = top_card["pos"]
     print(f"Topmost Card Detected: {rank} at screen position {pos}")
@@ -347,6 +343,10 @@ def play_high_low_turn(scanner):
         print(f"Clicking LOW at {LOW_BUTTON_POS}")
         pydirectinput.moveTo(*LOW_BUTTON_POS)
         pydirectinput.click()
+
+    if not top_card:
+        print("Error: Could not detect the top card on screen.")
+        return
 
 def checkPlayScreen(scanner):
     # Search for the highorlow main screen using pre-loaded templates
@@ -418,13 +418,13 @@ def challengeLoop(scanner):
             time.sleep(0.5)
             pydirectinput.click()
             time.sleep(1)
-        elif retry:
+        if retry:
             winning = False
-        elif playagain or closed:
+        if playagain or closed:
             finished = True
 
         if not continueButton and not retry:
-            time.sleep(1.5)
+            time.sleep(0.5)
 
         if not winning:
             retry = scanner.find_ui_element("retry")
